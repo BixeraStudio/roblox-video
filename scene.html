@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1080px;
+    height: 1920px;
+    overflow: hidden;
+    background: #0d1024;
+    font-family: "Arial Black", "Impact", "Segoe UI", system-ui, sans-serif;
+  }
+  canvas#gl {
+    position: absolute;
+    inset: 0;
+    width: 1080px;
+    height: 1920px;
+    display: block;
+  }
+  #ui {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(0,0,0,0) 46%, rgba(4,6,18,0.62) 100%);
+  }
+  #flash {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 22, 32, 0);
+    mix-blend-mode: screen;
+  }
+  #freezeTint {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 40%, rgba(160,220,255,0) 35%, rgba(60,130,220,0.28) 100%);
+    opacity: 0;
+  }
+  .nametag {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    background: rgba(14, 16, 26, 0.78);
+    border: 3px solid rgba(255,255,255,0.22);
+    border-radius: 16px;
+    padding: 8px 18px;
+    color: #ffffff;
+    font-family: "Segoe UI", "Arial", sans-serif;
+    font-weight: 800;
+    font-size: 30px;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    display: none;
+  }
+  .nametag .age {
+    color: #7eff9e;
+    margin-left: 6px;
+  }
+  .nametag.adult {
+    border-color: rgba(255, 65, 65, 0.9);
+    background: rgba(48, 8, 12, 0.88);
+    box-shadow: 0 0 28px rgba(255, 40, 40, 0.65);
+  }
+  .nametag.adult .age {
+    color: #ff4444;
+  }
+  .nametag.monster {
+    border-color: rgba(255, 40, 50, 0.9);
+    background: rgba(34, 4, 8, 0.88);
+    color: #ff4d4d;
+    font-size: 34px;
+    box-shadow: 0 0 32px rgba(255, 25, 35, 0.72);
+  }
+  #lawBadge {
+    position: absolute;
+    left: 50%;
+    top: 10%;
+    transform: translateX(-50%) scale(0.86);
+    padding: 16px 34px;
+    border-radius: 20px;
+    background: rgba(18, 22, 34, 0.90);
+    border: 5px solid #ffe045;
+    color: #ffe045;
+    font-size: 46px;
+    letter-spacing: 2px;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.8);
+    box-shadow: 0 0 42px rgba(255, 210, 40, 0.55);
+    opacity: 0;
+    white-space: nowrap;
+  }
+  #countdown {
+    position: absolute;
+    left: 50%;
+    top: 20%;
+    transform: translateX(-50%);
+    font-size: 160px;
+    color: #ff3b3b;
+    -webkit-text-stroke: 8px #000000;
+    paint-order: stroke fill;
+    text-shadow: 0 10px 40px rgba(255, 20, 20, 0.85);
+    opacity: 0;
+  }
+  #captionWrap {
+    position: absolute;
+    left: 50%;
+    top: 76%;
+    width: 960px;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 16px 34px;
+  }
+  .cw {
+    display: inline-block;
+    font-family: "Arial Black", "Impact", sans-serif;
+    font-weight: 900;
+    font-size: 82px;
+    line-height: 1.06;
+    text-transform: uppercase;
+    color: #ffffff;
+    -webkit-text-stroke: 12px #000000;
+    paint-order: stroke fill;
+    text-shadow: 0 10px 0 rgba(0,0,0,0.72), 0 16px 28px rgba(0,0,0,0.65);
+    transform-origin: center center;
+  }
+  .cw.active {
+    color: #ffe600;
+  }
+  .cw.danger {
+    color: #ff3c3c;
+  }
+  #topHook {
+    position: absolute;
+    left: 50%;
+    top: 11%;
+    transform: translateX(-50%);
+    padding: 12px 30px;
+    border-radius: 999px;
+    background: rgba(15, 16, 26, 0.80);
+    border: 3px solid rgba(255,255,255,0.28);
+    color: #ffffff;
+    font-family: "Segoe UI", Arial, sans-serif;
+    font-weight: 900;
+    font-size: 34px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    white-space: nowrap;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.5);
+    opacity: 0;
+  }
+  #finalPrompt {
+    position: absolute;
+    left: 50%;
+    top: 14%;
+    transform: translateX(-50%);
+    width: 920px;
+    text-align: center;
+    font-size: 62px;
+    color: #ffe600;
+    -webkit-text-stroke: 8px #000000;
+    paint-order: stroke fill;
+    text-shadow: 0 8px 30px rgba(0,0,0,0.85);
+    opacity: 0;
+  }
+</style>
+</head>
+<body>
+<canvas id="gl" width="1080" height="1920"></canvas>
+<div id="ui">
+  <div class="vignette"></div>
+  <div id="freezeTint"></div>
+  <div id="flash"></div>
+  <div id="topHook">IN THIS TOWN...</div>
+  <div id="countdown">10</div>
+  <div id="lawBadge">TOWN LAW: MUST GRANT</div>
+  <div id="finalPrompt">What would YOUR<br/>final wish be?</div>
+  <div id="tagAlex" class="nametag">Alex<span class="age">[Age: 17]</span></div>
+  <div id="tagMaya" class="nametag">Maya<span class="age">[Age: 16]</span></div>
+  <div id="tagLeo" class="nametag">Leo<span class="age">[Age: 14]</span></div>
+  <div id="tagMonster" class="nametag monster">THE MONSTER [???]</div>
+  <div id="captionWrap"></div>
+</div>
+
+<script type="module">
+import * as THREE from "./node_modules/three/build/three.module.js";
+
+const W = 1080, H = 1920;
+const renderer = new THREE.WebGLRenderer({
+  canvas: document.getElementById("gl"),
+  antialias: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setSize(W, H, false);
+renderer.setPixelRatio(1);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.18;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x131733);
+scene.fog = new THREE.FogExp2(0x171b38, 0.022);
+
+const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 180);
+
+// ---- Utility Helpers ----
+function box(w, h, d, color, opts = {}) {
+  const geo = new THREE.BoxGeometry(w, h, d);
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    roughness: opts.roughness ?? 0.65,
+    metalness: opts.metalness ?? 0.05,
+    emissive: opts.emissive ?? 0x000000,
+    emissiveIntensity: opts.emissiveIntensity ?? 0,
+  });
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = opts.castShadow ?? true;
+  m.receiveShadow = opts.receiveShadow ?? true;
+  return m;
+}
+
+function makeGlowTexture(inner = "rgba(255,40,40,1)", mid = "rgba(255,20,20,0.45)") {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const g = c.getContext("2d");
+  const grad = g.createRadialGradient(128, 128, 8, 128, 128, 120);
+  grad.addColorStop(0, inner);
+  grad.addColorStop(0.35, mid);
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(c);
+}
+
+function makeFaceTexture(kind = "smile", skin = "#f5cd30") {
+  const c = document.createElement("canvas");
+  c.width = 256; c.height = 256;
+  const g = c.getContext("2d");
+  g.fillStyle = skin;
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "#111";
+  g.fillStyle = "#111";
+  g.lineCap = "round";
+
+  if (kind === "smile") {
+    g.beginPath(); g.ellipse(84, 108, 14, 22, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(172, 108, 14, 22, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 13;
+    g.beginPath(); g.arc(128, 134, 52, 0.25, Math.PI - 0.25); g.stroke();
+  } else if (kind === "smirk") {
+    g.lineWidth = 12;
+    g.beginPath(); g.moveTo(58, 74); g.lineTo(108, 86); g.stroke();
+    g.beginPath(); g.moveTo(148, 82); g.lineTo(198, 66); g.stroke();
+    g.beginPath(); g.ellipse(86, 114, 13, 18, 0, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(170, 114, 13, 18, 0, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 13;
+    g.beginPath();
+    g.moveTo(84, 170);
+    g.quadraticCurveTo(138, 198, 182, 152);
+    g.stroke();
+  } else if (kind === "scared") {
+    g.fillStyle = "#fff";
+    g.lineWidth = 8;
+    g.beginPath(); g.ellipse(84, 104, 24, 30, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(172, 104, 24, 30, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = "#111";
+    g.beginPath(); g.arc(84, 108, 9, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.arc(172, 108, 9, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 10;
+    g.beginPath(); g.moveTo(58, 64); g.lineTo(104, 54); g.stroke();
+    g.beginPath(); g.moveTo(198, 64); g.lineTo(152, 54); g.stroke();
+    g.fillStyle = "#220a0a";
+    g.beginPath(); g.ellipse(128, 180, 26, 30, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#5ad4ff";
+    g.beginPath(); g.ellipse(212, 82, 9, 15, 0.2, 0, Math.PI * 2); g.fill();
+  } else if (kind === "royal") {
+    // Classic cool dark sunglasses
+    g.fillStyle = "#111";
+    g.fillRect(40, 82, 74, 48);
+    g.fillRect(142, 82, 74, 48);
+    g.fillRect(112, 94, 32, 14);
+    g.fillStyle = "rgba(255,255,255,0.45)";
+    g.fillRect(48, 88, 22, 10);
+    g.fillRect(150, 88, 22, 10);
+    g.lineWidth = 13;
+    g.beginPath(); g.arc(128, 144, 48, 0.25, Math.PI - 0.25); g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeClockTexture(minutes = 59) {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff9e8";
+  g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = "#222"; g.lineWidth = 22; g.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    g.lineWidth = i % 3 === 0 ? 18 : 10;
+    g.beginPath();
+    g.moveTo(256 + Math.cos(a) * 176, 256 + Math.sin(a) * 176);
+    g.lineTo(256 + Math.cos(a) * 208, 256 + Math.sin(a) * 208);
+    g.stroke();
+  }
+  const isMid = minutes === 0;
+  g.strokeStyle = isMid ? "#e01a1a" : "#111";
+  // Hour hand -> 12
+  g.lineWidth = 20; g.lineCap = "round";
+  g.beginPath(); g.moveTo(256, 256); g.lineTo(256, 128); g.stroke();
+  // Minute hand
+  const ma = (minutes / 60) * Math.PI * 2 - Math.PI / 2;
+  g.lineWidth = 13;
+  g.beginPath(); g.moveTo(256, 256); g.lineTo(256 + Math.cos(ma) * 165, 256 + Math.sin(ma) * 165); g.stroke();
+  g.fillStyle = isMid ? "#e01a1a" : "#111";
+  g.beginPath(); g.arc(256, 256, 18, 0, Math.PI * 2); g.fill();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ---- Lighting ----
+const hemi = new THREE.HemisphereLight(0x88a4ff, 0x26283e, 0.95);
+scene.add(hemi);
+
+const moonLight = new THREE.DirectionalLight(0xbccfff, 1.15);
+moonLight.position.set(16, 26, 14);
+moonLight.castShadow = true;
+moonLight.shadow.mapSize.set(2048, 2048);
+moonLight.shadow.camera.left = -28;
+moonLight.shadow.camera.right = 28;
+moonLight.shadow.camera.top = 28;
+moonLight.shadow.camera.bottom = -28;
+scene.add(moonLight);
+
+const redAccentLight = new THREE.PointLight(0xff2020, 0.0, 42);
+redAccentLight.position.set(0, 11, -10);
+scene.add(redAccentLight);
+
+// ---- Stars & Moon ----
+const starGeo = new THREE.BufferGeometry();
+const starPos = [];
+for (let i = 0; i < 420; i++) {
+  const th = Math.random() * Math.PI * 2;
+  const ph = Math.acos(0.18 + Math.random() * 0.82);
+  const r = 82;
+  starPos.push(r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph), r * Math.sin(ph) * Math.sin(th));
+}
+starGeo.setAttribute("position", new THREE.Float32BufferAttribute(starPos, 3));
+scene.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xeef4ff, size: 0.7 })));
+
+const moon = new THREE.Mesh(
+  new THREE.SphereGeometry(4.2, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0xfff6dc })
+);
+moon.position.set(-14, 28, -48);
+scene.add(moon);
+const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: makeGlowTexture("rgba(255,244,210,0.85)", "rgba(180,200,255,0.22)"),
+  transparent: true, depthWrite: false,
+}));
+moonGlow.scale.set(26, 26, 1);
+moonGlow.position.copy(moon.position);
+scene.add(moonGlow);
+
+// ---- Ground, Street, Sidewalks ----
+const grass = box(140, 0.5, 140, 0x2c6e49, { roughness: 0.95, castShadow: false });
+grass.position.set(0, -0.25, 0);
+scene.add(grass);
+
+const road = box(10.5, 0.08, 120, 0x252836, { roughness: 0.9, castShadow: false });
+road.position.set(0, 0.02, 0);
+scene.add(road);
+
+for (let z = -42; z <= 42; z += 4.5) {
+  const dash = box(0.32, 0.05, 2.1, 0xf2c94c, { castShadow: false, emissive: 0x503a00, emissiveIntensity: 0.25 });
+  dash.position.set(0, 0.06, z);
+  scene.add(dash);
+}
+
+for (const sx of [-6.8, 6.8]) {
+  const sw = box(3.2, 0.16, 120, 0x7c8494, { roughness: 0.85, castShadow: false });
+  sw.position.set(sx, 0.08, 0);
+  scene.add(sw);
+}
+
+// ---- Colorful Low-Poly Houses ----
+function buildHouse(x, z, rotY, wallColor, roofColor, scale = 1.0) {
+  const g = new THREE.Group();
+  const body = box(6.8, 4.4, 5.4, wallColor, { roughness: 0.72 });
+  body.position.y = 2.2;
+  g.add(body);
+
+  // Pitched prism roof
+  const roof = new THREE.Mesh(
+    new THREE.ConeGeometry(5.6, 2.8, 4),
+    new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.65 })
+  );
+  roof.rotation.y = Math.PI / 4;
+  roof.scale.set(1.08, 1.0, 0.92);
+  roof.position.y = 5.75;
+  roof.castShadow = true;
+  g.add(roof);
+
+  // Chimney
+  const chim = box(0.85, 2.2, 0.85, 0x8b4a42);
+  chim.position.set(1.8, 5.6, -0.8);
+  g.add(chim);
+
+  // Front Door
+  const door = box(1.25, 2.1, 0.16, 0x5c3a21);
+  door.position.set(0, 1.05, 2.72);
+  g.add(door);
+
+  // Glowing Warm Windows
+  for (const wx of [-1.95, 1.95]) {
+    const win = box(1.3, 1.2, 0.16, 0xffe49e, { emissive: 0xffb84d, emissiveIntensity: 0.95, castShadow: false });
+    win.position.set(wx, 2.4, 2.72);
+    g.add(win);
+  }
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  g.scale.setScalar(scale);
+  scene.add(g);
+  return g;
+}
+
+// Hero pastel blue house right behind Alex & the Monster
+buildHouse(0, -10.5, 0, 0x4f8ef7, 0xd64545, 1.18);
+buildHouse(-13.0, -4.5, Math.PI / 2, 0xff7b6b, 0x3b4d6b, 1.05);
+buildHouse(-13.0, 6.5, Math.PI / 2, 0x4cc9a0, 0x485e4c, 1.0);
+buildHouse(13.0, -4.0, -Math.PI / 2, 0xf6c94f, 0x7c4534, 1.05);
+buildHouse(13.0, 7.0, -Math.PI / 2, 0xa882ff, 0x3c2c66, 1.0);
+buildHouse(-13.5, -16.0, Math.PI / 3, 0xff9f68, 0x4a3530, 0.95);
+buildHouse(13.5, -16.0, -Math.PI / 3, 0x5ec8e5, 0x2d4654, 0.95);
+
+// ---- Blocky Trees ----
+function buildTree(x, z, s = 1.0) {
+  const g = new THREE.Group();
+  const trunk = box(0.75, 2.4, 0.75, 0x6b4423);
+  trunk.position.y = 1.2;
+  g.add(trunk);
+  const c1 = box(2.8, 2.0, 2.8, 0x2f8f5b);
+  c1.position.y = 3.2;
+  g.add(c1);
+  const c2 = box(2.0, 1.6, 2.0, 0x3aa86c);
+  c2.position.y = 4.6;
+  g.add(c2);
+  g.position.set(x, 0, z);
+  g.scale.setScalar(s);
+  scene.add(g);
+}
+for (const [tx, tz, ts] of [
+  [-9.2, -10.5, 1.1], [9.2, -10.2, 1.05], [-9.8, 1.5, 0.9], [9.6, 1.8, 0.95],
+  [-9.5, 12.2, 1.0], [9.4, 12.6, 1.0], [-5.2, -18.5, 1.25], [5.8, -19.2, 1.2],
+]) buildTree(tx, tz, ts);
+
+// ---- Streetlights ----
+const streetLightGlows = [];
+function buildStreetlight(x, z) {
+  const g = new THREE.Group();
+  const pole = box(0.24, 5.8, 0.24, 0x343a4c);
+  pole.position.y = 2.9;
+  g.add(pole);
+  const arm = box(x < 0 ? 1.4 : 1.4, 0.22, 0.22, 0x343a4c);
+  arm.position.set(x < 0 ? 0.65 : -0.65, 5.75, 0);
+  g.add(arm);
+  const lamp = box(0.75, 0.35, 0.55, 0xfff0aa, { emissive: 0xffcf5a, emissiveIntensity: 2.0, castShadow: false });
+  lamp.position.set(x < 0 ? 1.25 : -1.25, 5.55, 0);
+  g.add(lamp);
+
+  const pl = new THREE.PointLight(0xffd27a, 1.65, 16, 1.6);
+  pl.position.set(x < 0 ? 1.25 : -1.25, 5.1, 0);
+  g.add(pl);
+
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: makeGlowTexture("rgba(255,226,140,0.95)", "rgba(255,190,80,0.28)"),
+    transparent: true, depthWrite: false,
+  }));
+  sp.scale.set(5.2, 5.2, 1);
+  sp.position.copy(pl.position);
+  g.add(sp);
+  streetLightGlows.push(sp);
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+for (const [lx, lz] of [[-5.6, -5.5], [5.6, -5.5], [-5.6, 5.5], [5.6, 5.5]]) {
+  buildStreetlight(lx, lz);
+}
+
+// ---- Birthday Table + Glowing Cake ----
+const cakeGroup = new THREE.Group();
+const tableTop = box(2.6, 0.18, 1.5, 0xf7f5f0);
+tableTop.position.y = 1.38;
+cakeGroup.add(tableTop);
+const cloth = box(2.7, 0.38, 1.6, 0xffd1dc);
+cloth.position.y = 1.22;
+cakeGroup.add(cloth);
+for (const lx of [-1.08, 1.08]) {
+  for (const lz of [-0.55, 0.55]) {
+    const leg = box(0.18, 1.35, 0.18, 0x7c5032);
+    leg.position.set(lx, 0.67, lz);
+    cakeGroup.add(leg);
+  }
+}
+const tier1 = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.62, 0.62, 0.48, 20),
+  new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 })
+);
+tier1.position.y = 1.72;
+cakeGroup.add(tier1);
+const icing1 = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.64, 0.64, 0.16, 20),
+  new THREE.MeshStandardMaterial({ color: 0xff6b9e, roughness: 0.4 })
+);
+icing1.position.y = 1.94;
+cakeGroup.add(icing1);
+const tier2 = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.40, 0.40, 0.36, 20),
+  new THREE.MeshStandardMaterial({ color: 0xfff5e4, roughness: 0.5 })
+);
+tier2.position.y = 2.18;
+cakeGroup.add(tier2);
+const icing2 = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.42, 0.42, 0.12, 20),
+  new THREE.MeshStandardMaterial({ color: 0x5cc8ff, roughness: 0.4 })
+);
+icing2.position.y = 2.34;
+cakeGroup.add(icing2);
+
+const candleFlames = [];
+for (const [cx, cz, col] of [[-0.16, 0, 0xff5252], [0, -0.14, 0xffd740], [0.16, 0.08, 0x69f0ae]]) {
+  const cndl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 0.32, 10),
+    new THREE.MeshStandardMaterial({ color: col })
+  );
+  cndl.position.set(cx, 2.54, cz);
+  cakeGroup.add(cndl);
+  const fl = new THREE.Mesh(
+    new THREE.ConeGeometry(0.075, 0.22, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffe46b })
+  );
+  fl.position.set(cx, 2.78, cz);
+  cakeGroup.add(fl);
+  candleFlames.push(fl);
+}
+const cakeLight = new THREE.PointLight(0xffa940, 2.1, 8.5, 1.5);
+cakeLight.position.set(0, 3.0, 0);
+cakeGroup.add(cakeLight);
+cakeGroup.position.set(0, 0, 2.4);
+scene.add(cakeGroup);
+
+// ---- Roblox-Style Blocky Avatar Builder ----
+function buildAvatar({ x, z, rotY = 0, shirt, pants, skin = "#f5cd30", hair = 0x3b2818, face = "smile", scale = 1.0 }) {
+  const g = new THREE.Group();
+
+  const legL = box(0.56, 1.25, 0.56, pants);
+  legL.position.set(-0.30, 0.625, 0);
+  const legR = box(0.56, 1.25, 0.56, pants);
+  legR.position.set(0.30, 0.625, 0);
+  g.add(legL, legR);
+
+  const torso = box(1.18, 1.32, 0.64, shirt);
+  torso.position.set(0, 1.91, 0);
+  g.add(torso);
+
+  const armLPivot = new THREE.Group();
+  armLPivot.position.set(-0.88, 2.45, 0);
+  const armL = box(0.54, 1.26, 0.54, skin);
+  armL.position.y = -0.56;
+  armLPivot.add(armL);
+  g.add(armLPivot);
+
+  const armRPivot = new THREE.Group();
+  armRPivot.position.set(0.88, 2.45, 0);
+  const armR = box(0.54, 1.26, 0.54, skin);
+  armR.position.y = -0.56;
+  armRPivot.add(armR);
+  g.add(armRPivot);
+
+  // Classic Roblox blocky head with front face texture
+  const faceMat = new THREE.MeshStandardMaterial({ map: makeFaceTexture(face, skin), roughness: 0.55 });
+  const skinMat = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.55 });
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 0.92, 0.96),
+    [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat]
+  );
+  head.position.set(0, 3.04, 0);
+  head.castShadow = true;
+  g.add(head);
+
+  // Blocky Hair Cap
+  const hairTop = box(1.06, 0.28, 1.06, hair);
+  hairTop.position.set(0, 3.55, 0);
+  g.add(hairTop);
+  const hairBack = box(1.06, 0.62, 0.28, hair);
+  hairBack.position.set(0, 3.24, -0.42);
+  g.add(hairBack);
+
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  g.scale.setScalar(scale);
+  scene.add(g);
+
+  return { group: g, head, armLPivot, armRPivot, legL, legR, faceMat, skin, setFace(kind) { faceMat.map = makeFaceTexture(kind, skin); faceMat.needsUpdate = true; } };
+}
+
+const alex = buildAvatar({ x: 0, z: 0.5, rotY: 0, shirt: 0x2f80ed, pants: 0x2d3748, skin: "#f5cd30", hair: 0x2e1f14, face: "smile" });
+const maya = buildAvatar({ x: -3.2, z: 1.5, rotY: 0.6, shirt: 0xff5fa2, pants: 0x3b3b5c, skin: "#f5cd30", hair: 0x5c3317, face: "royal" });
+const leo = buildAvatar({ x: 3.3, z: 1.6, rotY: -0.6, shirt: 0x27ae60, pants: 0x222938, skin: "#f5cd30", hair: 0x1a1a1a, face: "royal" });
+
+// Golden Royal Crown hovering on Maya during royalty scene
+const crown = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.45, 0.56, 0.36, 6),
+  new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.75, roughness: 0.2, emissive: 0x664400, emissiveIntensity: 0.6 })
+);
+crown.position.set(0, 3.92, 0);
+maya.group.add(crown);
+
+// ---- Giant Glowing Red-Eyed Shadow Monster ----
+const monster = new THREE.Group();
+const mMat = new THREE.MeshStandardMaterial({ color: 0x09080c, roughness: 0.92, metalness: 0.08 });
+const mTorso = new THREE.Mesh(new THREE.BoxGeometry(5.6, 7.2, 3.2), mMat);
+mTorso.position.set(0, 8.6, 0);
+mTorso.castShadow = true;
+monster.add(mTorso);
+
+const mShL = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 2.8), mMat);
+mShL.position.set(-3.6, 11.4, 0.2);
+const mShR = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.2, 2.8), mMat);
+mShR.position.set(3.6, 11.4, 0.2);
+monster.add(mShL, mShR);
+
+const mArmLPivot = new THREE.Group();
+mArmLPivot.position.set(-3.8, 10.6, 0.4);
+const mArmL = new THREE.Mesh(new THREE.BoxGeometry(1.7, 5.8, 1.7), mMat);
+mArmL.position.y = -2.4;
+mArmLPivot.add(mArmL);
+monster.add(mArmLPivot);
+
+const mArmRPivot = new THREE.Group();
+mArmRPivot.position.set(3.8, 10.6, 0.4);
+const mArmR = new THREE.Mesh(new THREE.BoxGeometry(1.7, 5.8, 1.7), mMat);
+mArmR.position.y = -2.4;
+mArmRPivot.add(mArmR);
+monster.add(mArmRPivot);
+
+const mHead = new THREE.Mesh(new THREE.BoxGeometry(3.5, 3.1, 3.0), mMat);
+mHead.position.set(0, 13.7, 0.4);
+monster.add(mHead);
+
+// Horns
+const hornMat = new THREE.MeshStandardMaterial({ color: 0x1d090f, roughness: 0.6, emissive: 0x3b040a, emissiveIntensity: 0.5 });
+const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 6), hornMat);
+hornL.position.set(-1.35, 15.8, 0.4);
+hornL.rotation.z = 0.28;
+const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.45, 2.2, 6), hornMat);
+hornR.position.set(1.35, 15.8, 0.4);
+hornR.rotation.z = -0.28;
+monster.add(hornL, hornR);
+
+// Glowing Red Eyes + Radial Halo Sprites
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff1e2a });
+const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.16), eyeMat);
+eyeL.position.set(-0.82, 13.95, 1.94);
+const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.42, 0.16), eyeMat);
+eyeR.position.set(0.82, 13.95, 1.94);
+monster.add(eyeL, eyeR);
+
+const eyeGlowTex = makeGlowTexture("rgba(255,35,45,1)", "rgba(255,10,20,0.45)");
+const eyeGlowL = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeGlowTex, transparent: true, depthWrite: false }));
+eyeGlowL.scale.set(2.8, 2.0, 1);
+eyeGlowL.position.set(-0.82, 13.95, 2.15);
+const eyeGlowR = new THREE.Sprite(new THREE.SpriteMaterial({ map: eyeGlowTex, transparent: true, depthWrite: false }));
+eyeGlowR.scale.set(2.8, 2.0, 1);
+eyeGlowR.position.set(0.82, 13.95, 2.15);
+monster.add(eyeGlowL, eyeGlowR);
+
+// Glowing toothy grin slit
+const mouth = new THREE.Mesh(
+  new THREE.BoxGeometry(1.75, 0.22, 0.14),
+  new THREE.MeshBasicMaterial({ color: 0xaa0b18 })
+);
+mouth.position.set(0, 12.88, 1.94);
+monster.add(mouth);
+
+monster.position.set(0, -10, -11.5);
+scene.add(monster);
+
+// ---- Bonus Storytelling 3D Props ----
+// 1) Floating Midnight Sky Clock
+const clockTex59 = makeClockTexture(59);
+const clockTex00 = makeClockTexture(0);
+const clockMat = new THREE.MeshBasicMaterial({ map: clockTex59 });
+const skyClock = new THREE.Mesh(new THREE.CircleGeometry(3.5, 36), clockMat);
+skyClock.position.set(0, 18.2, -26);
+skyClock.visible = false;
+scene.add(skyClock);
+
+// 2) Raining Green Cash Bills ("unlimited money")
+const cashGroup = new THREE.Group();
+for (let i = 0; i < 36; i++) {
+  const bill = box(0.65, 0.04, 0.34, 0x2ecc71, { emissive: 0x0b4f26, emissiveIntensity: 0.4, castShadow: false });
+  bill.position.set((Math.random() - 0.5) * 10, 1.5 + Math.random() * 8, (Math.random() - 0.5) * 6 + 2);
+  bill.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  bill.userData = { baseY: bill.position.y, speed: 1.8 + Math.random() * 1.4, spin: (Math.random() - 0.5) * 4 };
+  cashGroup.add(bill);
+}
+cashGroup.visible = false;
+scene.add(cashGroup);
+
+// 3) Blocky Red Sports Car ("fast cars")
+const car = new THREE.Group();
+const carBody = box(2.4, 0.8, 4.6, 0xe63946, { roughness: 0.3, metalness: 0.4 });
+carBody.position.y = 0.72;
+const carCab = box(2.0, 0.75, 2.2, 0x1d3557, { roughness: 0.25, metalness: 0.5 });
+carCab.position.set(0, 1.42, -0.2);
+car.add(carBody, carCab);
+for (const [wx, wz] of [[-1.18, 1.35], [1.18, 1.35], [-1.18, -1.35], [1.18, -1.35]]) {
+  const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.32, 14), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+  wh.rotation.z = Math.PI / 2;
+  wh.position.set(wx, 0.42, wz);
+  car.add(wh);
+}
+for (const hx of [-0.75, 0.75]) {
+  const hl = box(0.46, 0.22, 0.14, 0xfff5b8, { emissive: 0xffe066, emissiveIntensity: 2.0, castShadow: false });
+  hl.position.set(hx, 0.78, 2.32);
+  car.add(hl);
+}
+car.position.set(0, 0, 22);
+car.visible = false;
+scene.add(car);
+
+// ---- Project 3D Head-Top to Screen Tag ----
+const tagAlex = document.getElementById("tagAlex");
+const tagMaya = document.getElementById("tagMaya");
+const tagLeo = document.getElementById("tagLeo");
+const tagMonster = document.getElementById("tagMonster");
+const flashEl = document.getElementById("flash");
+const freezeTint = document.getElementById("freezeTint");
+const lawBadge = document.getElementById("lawBadge");
+const countdownEl = document.getElementById("countdown");
+const topHook = document.getElementById("topHook");
+const finalPrompt = document.getElementById("finalPrompt");
+const captionWrap = document.getElementById("captionWrap");
+
+function placeTag(el, obj, offsetY, visible) {
+  if (!visible) { el.style.display = "none"; return; }
+  const p = new THREE.Vector3();
+  obj.getWorldPosition(p);
+  p.y += offsetY;
+  p.project(camera);
+  if (p.z < -1 || p.z > 1) { el.style.display = "none"; return; }
+  const sx = (p.x * 0.5 + 0.5) * W;
+  const sy = (-p.y * 0.5 + 0.5) * H;
+  if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) { el.style.display = "none"; return; }
+  el.style.display = "block";
+  el.style.left = `${sx.toFixed(1)}px`;
+  el.style.top = `${sy.toFixed(1)}px`;
+}
+
+// ---- Timing / Data Loaded From Render Script ----
+let WORDS = [];
+let EVENTS = {};
+let CHUNKS = [];
+let alexCurrentFace = "smile";
+
+function setAlexFace(k) {
+  if (k !== alexCurrentFace) {
+    alex.setFace(k);
+    alexCurrentFace = k;
+  }
+}
+
+function buildChunks(words) {
+  const chunks = [];
+  let buf = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    buf.push(w);
+    const gap = i < words.length - 1 ? words[i + 1].start - w.end : 1.0;
+    if (buf.length >= 3 || gap > 0.28 || i === words.length - 1) {
+      chunks.push({
+        words: buf,
+        start: buf[0].start,
+        end: Math.min(buf[buf.length - 1].end + 0.35, i < words.length - 1 ? words[i + 1].start : 42.0),
+      });
+      buf = [];
+    }
+  }
+  return chunks;
+}
+
+window.loadTimeline = (words, events) => {
+  WORDS = words;
+  EVENTS = events;
+  CHUNKS = buildChunks(words);
+};
+
+function lerp(a, b, u) { return a + (b - a) * u; }
+function clamp(x, a = 0, b = 1) { return Math.max(a, Math.min(b, x)); }
+function easeOut(u) { u = clamp(u); return 1 - (1 - u) ** 3; }
+
+function updateCaptions(t) {
+  let activeChunk = null;
+  for (const ch of CHUNKS) {
+    if (t >= ch.start - 0.04 && t < ch.end) { activeChunk = ch; break; }
+  }
+  if (!activeChunk) {
+    captionWrap.innerHTML = "";
+    return;
+  }
+  const html = activeChunk.words.map((w) => {
+    const isActive = t >= w.start - 0.02 && t < w.end + 0.09;
+    const isDanger = /monster|eats|18th|froze|die|live/i.test(w.text) && isActive;
+    let scale = 1.0;
+    if (isActive) {
+      const age = clamp((t - w.start) / 0.14);
+      scale = 1.0 + 0.18 * Math.sin(age * Math.PI);
+    }
+    const cls = isDanger ? "cw active danger" : isActive ? "cw active" : "cw";
+    return `<span class="${cls}" style="transform:scale(${scale.toFixed(3)})">${w.text}</span>`;
+  }).join("");
+  captionWrap.innerHTML = html;
+}
+
+window.renderAt = (t) => {
+  const E = EVENTS;
+
+  // Ambient animation
+  const bob = Math.sin(t * 2.6) * 0.06;
+  alex.group.position.y = bob * 0.5;
+  maya.group.position.y = Math.sin(t * 3.1 + 1.0) * 0.08;
+  leo.group.position.y = Math.sin(t * 2.9 + 2.0) * 0.08;
+  crown.rotation.y = t * 1.4;
+  crown.position.y = 3.92 + Math.sin(t * 3.5) * 0.06;
+  for (let i = 0; i < candleFlames.length; i++) {
+    const f = candleFlames[i];
+    f.scale.set(1 + 0.12 * Math.sin(t * 16 + i), 0.9 + 0.28 * Math.sin(t * 22 + i * 2), 1);
+  }
+  cakeLight.intensity = 2.0 + 0.35 * Math.sin(t * 18);
+
+  // Overhead Tag Flip (17 -> 18) at midnight strike
+  const is18 = t >= E.age_flip;
+  if (is18) {
+    tagAlex.className = "nametag adult";
+    tagAlex.innerHTML = 'Alex<span class="age">[Age: 18]</span>';
+  } else {
+    tagAlex.className = "nametag";
+    tagAlex.innerHTML = 'Alex<span class="age">[Age: 17]</span>';
+  }
+
+  // Monster emergence & dramatic freeze
+  const isFrozen = t >= E.monster_froze;
+  let monsterY = -10.5;
+  let redAmt = 0.0;
+  let freezeAmt = 0.0;
+
+  if (t < E.monster_appear - 0.1) {
+    // Tease looming silhouette behind roof on hook
+    const tease = t < 6.0 ? lerp(-6.0, -2.5, clamp(t / 3.0)) : -9.5;
+    monsterY = tease;
+    eyeMat.color.setHex(0xff1e2a);
+    redAccentLight.intensity = t < 6.0 ? 1.4 : 0.2;
+  } else if (!isFrozen) {
+    const riseU = easeOut((t - E.monster_appear) / 0.85);
+    monsterY = lerp(-8.0, 0.2, riseU);
+    redAmt = lerp(0.0, 1.0, riseU);
+    redAccentLight.intensity = 4.6;
+    eyeMat.color.setHex(0xff1e2a);
+    // Menacing arm reach
+    mArmLPivot.rotation.x = -1.1 + 0.25 * Math.sin(t * 5.0);
+    mArmRPivot.rotation.x = -1.1 - 0.25 * Math.sin(t * 5.0);
+    mHead.rotation.y = 0.1 * Math.sin(t * 2.5);
+  } else {
+    // FROZEN in stunned disbelief!
+    monsterY = 0.2;
+    freezeAmt = easeOut((t - E.monster_froze) / 0.45);
+    redAccentLight.intensity = 1.0;
+    eyeMat.color.setHex(t % 0.25 < 0.12 ? 0xaee8ff : 0xffffff);
+    eyeGlowL.material.opacity = 0.55;
+    eyeGlowR.material.opacity = 0.55;
+    mArmLPivot.rotation.x = -0.95;
+    mArmRPivot.rotation.x = -0.95;
+    mHead.rotation.y = 0.0;
+  }
+  monster.position.y = monsterY;
+
+  // Dynamic sky fog mood
+  const baseFog = new THREE.Color(0x171b38);
+  const redFog = new THREE.Color(0x3a0d16);
+  const iceFog = new THREE.Color(0x17243f);
+  const targetFog = isFrozen ? baseFog.clone().lerp(iceFog, 0.7) : baseFog.clone().lerp(redFog, redAmt * 0.75);
+  scene.fog.color.copy(targetFog);
+  scene.background.copy(targetFog);
+
+  // Bonus props visibility
+  const showClock = (t >= E.midnight_1 - 0.8 && t <= E.money - 0.1) || (t >= E.alex_turn && t <= E.monster_appear + 0.2);
+  skyClock.visible = showClock;
+  if (showClock) {
+    clockMat.map = t >= E.age_flip - 0.08 ? clockTex00 : clockTex59;
+    clockMat.needsUpdate = true;
+  }
+
+  const showCash = t >= E.money - 0.3 && t <= E.ten_seconds + 0.1;
+  cashGroup.visible = showCash;
+  if (showCash) {
+    cashGroup.children.forEach((b, i) => {
+      b.position.y = ((b.userData.baseY - t * b.userData.speed) % 8 + 8) % 8 + 0.8;
+      b.rotation.z = t * b.userData.spin + i;
+      b.rotation.x = t * 1.8 + i;
+    });
+  }
+
+  const showCar = t >= E.cars - 0.2 && t <= E.ten_seconds + 0.4;
+  car.visible = showCar;
+  if (showCar) {
+    const cu = clamp((t - (E.cars - 0.2)) / 2.2);
+    car.position.z = lerp(24, -14, cu);
+    car.position.x = 0.0;
+  }
+
+  // Alex expressions & poses
+  if (t >= E.alex_smiled) {
+    setAlexFace("smirk");
+    alex.armRPivot.rotation.x = -0.9;
+    alex.armLPivot.rotation.x = 0.0;
+  } else if (t >= E.monster_appear) {
+    setAlexFace("scared");
+    alex.armLPivot.rotation.x = -0.7;
+    alex.armRPivot.rotation.x = -0.7;
+  } else if (t >= E.royalty - 0.3 && t < E.ten_seconds) {
+    setAlexFace("royal");
+    alex.armRPivot.rotation.x = -0.2;
+    alex.armLPivot.rotation.x = -0.2;
+  } else {
+    setAlexFace("smile");
+    alex.armLPivot.rotation.x = 0;
+    alex.armRPivot.rotation.x = 0;
+  }
+
+  // ---- Dynamic Camera Cuts Every ~2.5-3.2s ----
+  let camPos = [0, 3.8, 12.5];
+  let camLook = [0, 2.8, 0];
+  let shake = 0;
+
+  if (t < 2.8) {
+    // Cut 1: Establishing street glide
+    const u = t / 2.8;
+    camPos = [lerp(-2.6, 0.8, u), lerp(4.8, 3.9, u), lerp(15.5, 10.6, u)];
+    camLook = [0, 4.2, -3.5];
+  } else if (t < 5.1) {
+    // Cut 2a: Eerie push-in toward looming monster eyes behind roof
+    const u = (t - 2.8) / 2.3;
+    camPos = [lerp(1.2, 0.2, u), lerp(4.6, 6.4, u), lerp(9.6, 5.2, u)];
+    camLook = [0, 10.0, -11.5];
+  } else if (t < E.royalty - 0.9) {
+    // Cut 2b: Glowing birthday cake & flickering candles under the house
+    const u = (t - 5.1) / Math.max(0.1, E.royalty - 0.9 - 5.1);
+    camPos = [lerp(-2.2, 2.2, u), 2.7, lerp(5.4, 4.6, u)];
+    camLook = [0, 2.0, 2.2];
+  } else if (t < E.midnight_1 - 0.4) {
+    // Cut 3: Royal citizens sweeping angle
+    const u = (t - (E.royalty - 0.9)) / Math.max(0.1, (E.midnight_1 - 0.4) - (E.royalty - 0.9));
+    camPos = [lerp(-5.6, 5.2, u), 3.6, 8.6];
+    camLook = [0, 2.4, 1.4];
+  } else if (t < E.money - 0.3) {
+    // Cut 4: Tilt up toward midnight sky clock
+    const u = (t - (E.midnight_1 - 0.4)) / Math.max(0.1, (E.money - 0.3) - (E.midnight_1 - 0.4));
+    camPos = [0, lerp(3.6, 5.8, u), 10.5];
+    camLook = [0, 17.5, -26];
+  } else if (t < E.ten_seconds - 0.1) {
+    // Cut 5: Fast cash + sports car dynamic side shot
+    const u = (t - (E.money - 0.3)) / Math.max(0.1, (E.ten_seconds - 0.1) - (E.money - 0.3));
+    camPos = [lerp(6.8, -5.8, u), 3.1, lerp(11.0, 8.2, u)];
+    camLook = [0, 2.4, 2.0];
+  } else if (t < E.alex_turn) {
+    // Cut 6: Tense Alex + birthday cake + countdown
+    const u = (t - (E.ten_seconds - 0.1)) / Math.max(0.1, E.alex_turn - (E.ten_seconds - 0.1));
+    camPos = [0.6, 2.9, lerp(6.8, 5.0, u)];
+    camLook = [0, 2.5, 0.5];
+  } else if (t < E.monster_appear - 0.15) {
+    // Cut 7: Slow dramatic zoom on Alex [Age: 17 -> 18]
+    const u = (t - E.alex_turn) / Math.max(0.1, E.monster_appear - 0.15 - E.alex_turn);
+    camPos = [-0.35, 3.18, lerp(5.8, 4.1, u)];
+    camLook = [0, 3.05, 0.5];
+    if (Math.abs(t - E.age_flip) < 0.38) shake = 0.25;
+  } else if (t < 25.8) {
+    // Cut 8a: Red-flash monster reveal low-angle hero push!
+    const u = clamp((t - (E.monster_appear - 0.15)) / 2.4);
+    camPos = [lerp(1.4, -0.8, u), lerp(2.2, 4.4, u), lerp(8.4, 5.6, u)];
+    camLook = [0, 10.6, -11.5];
+    if (t < E.monster_appear + 0.9) shake = 0.44 * (1 - (t - E.monster_appear) / 0.9);
+  } else if (t < E.alex_smiled - 0.15) {
+    // Cut 8b: Dramatic low side angle — giant Monster towering behind terrified Alex
+    const u = (t - 25.8) / Math.max(0.1, E.alex_smiled - 0.15 - 25.8);
+    camPos = [lerp(3.4, 2.1, u), 2.5, lerp(7.8, 6.2, u)];
+    camLook = [0, 5.6, -4.2];
+  } else if (t < E.wish_start - 0.15) {
+    // Cut 9: Tight close-up on Alex's confident smirk!
+    const u = (t - (E.alex_smiled - 0.15)) / Math.max(0.1, (E.wish_start - 0.15) - (E.alex_smiled - 0.15));
+    camPos = [0.2, 3.12, lerp(4.1, 3.15, u)];
+    camLook = [0, 3.02, 0.5];
+  } else if (t < E.monster_froze - 0.1) {
+    // Cut 10: Dramatic reverse shot — Alex delivers the clever wish!
+    const u = (t - (E.wish_start - 0.15)) / Math.max(0.1, (E.monster_froze - 0.1) - (E.wish_start - 0.15));
+    camPos = [lerp(-2.8, 2.0, u), 3.4, 7.2];
+    camLook = [0, 6.2, -5.5];
+  } else if (t < 36.6) {
+    // Cut 11: Snap close-up on Monster's stunned frozen eyes!
+    const u = (t - (E.monster_froze - 0.1)) / 2.0;
+    camPos = [0, 12.8, lerp(3.4, 1.4, u)];
+    camLook = [0, 13.7, -11.5];
+    if (t < E.monster_froze + 0.35) shake = 0.28;
+  } else if (t < E.final_question - 0.2) {
+    // Cut 12: Hero wide pull-back showing TOWN LAW: MUST GRANT over frozen monster!
+    const u = (t - 36.6) / Math.max(0.1, E.final_question - 0.2 - 36.6);
+    camPos = [lerp(1.4, -1.8, u), lerp(4.2, 5.4, u), lerp(9.8, 13.2, u)];
+    camLook = [0, 6.8, -5.5];
+  } else {
+    // Cut 13: Dramatic outro pull-out asking "What would YOUR final wish be?"
+    const u = clamp((t - (E.final_question - 0.2)) / 3.2);
+    camPos = [0, lerp(4.6, 6.6, u), lerp(11.5, 16.5, u)];
+    camLook = [0, 5.2, -3.5];
+  }
+
+  // Update camera matrices FIRST so 3D -> 2D overhead tags project with 100% accuracy!
+  const sx = shake ? Math.sin(t * 95) * shake : 0;
+  const sy = shake ? Math.cos(t * 112) * shake : 0;
+  camera.position.set(camPos[0] + sx, camPos[1] + sy, camPos[2]);
+  camera.lookAt(camLook[0], camLook[1], camLook[2]);
+  camera.updateMatrixWorld(true);
+  scene.updateMatrixWorld(true);
+
+  // Red screen flash when monster appears + midnight flip
+  let flashOp = 0.0;
+  if (t >= E.monster_appear - 0.04 && t <= E.monster_appear + 0.65) {
+    flashOp = 0.72 * (1 - (t - (E.monster_appear - 0.04)) / 0.69);
+  } else if (t >= E.age_flip - 0.04 && t <= E.age_flip + 0.38) {
+    flashOp = 0.42 * (1 - (t - (E.age_flip - 0.04)) / 0.42);
+  }
+  flashEl.style.background = `rgba(255, 18, 28, ${clamp(flashOp).toFixed(3)})`;
+  freezeTint.style.opacity = freezeAmt.toFixed(3);
+
+  // Overlays
+  topHook.style.opacity = t < 3.1 ? "1" : "0";
+  if (t >= E.ten_seconds && t < E.alex_turn + 0.1) {
+    const n = Math.max(1, 10 - Math.floor((t - E.ten_seconds) * 3.1));
+    countdownEl.textContent = String(n);
+    countdownEl.style.opacity = "1";
+  } else {
+    countdownEl.style.opacity = "0";
+  }
+  lawBadge.style.opacity = (t >= E.town_law - 0.4 && t < E.final_question - 0.2) ? "1" : "0";
+  finalPrompt.style.opacity = t >= E.final_question - 0.15 ? "1" : "0";
+
+  // Update overhead 3D->2D tags accurately after camera matrix update
+  const isClockCut = t >= E.midnight_1 - 0.4 && t < E.money - 0.3;
+  const isSmirkCut = t >= E.alex_smiled - 0.15 && t < E.wish_start - 0.15;
+  const isFrozenCloseCut = t >= E.monster_froze - 0.1 && t < 36.6;
+  const isFinalCut = t >= E.final_question - 0.2;
+  const showSide = (t < E.monster_appear || t >= E.town_law - 0.6) && !isClockCut && !isSmirkCut && !isFrozenCloseCut && !isFinalCut;
+  placeTag(tagAlex, alex.group, 4.15, !isClockCut && !isFrozenCloseCut && !isSmirkCut);
+  placeTag(tagMaya, maya.group, 4.35, showSide && t < E.alex_smiled);
+  placeTag(tagLeo, leo.group, 4.15, showSide && t < E.alex_smiled);
+  placeTag(tagMonster, monster, 17.3, monsterY > -2.5 && !isFinalCut && !isClockCut);
+
+  updateCaptions(t);
+  renderer.render(scene, camera);
+};
+
+window.__READY__ = true;
+</script>
+</body>
+</html>
